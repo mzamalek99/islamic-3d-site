@@ -1,332 +1,170 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
-import {
-  BookOpen,
-  Search,
-  ArrowRight,
-  ChevronRight,
-  ChevronLeft,
-  BookmarkCheck,
-} from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { OrbitControls, Stars, Float, MeshDistortMaterial } from "@react-three/drei";
+import { BookOpen, Clock, Moon, Sparkles, RotateCcw } from "lucide-react";
 
-interface Surah {
-  number: number;
-  name: string;
-  englishName: string;
-  numberOfAyahs: number;
-  revelationType: string;
-}
-
-interface Ayah {
-  number: number;
-  numberInSurah: number;
-  text: string;
-  page: number;
-  surah?: {
-    number: number;
-    name: string;
-    revelationType: string;
-  };
-}
-
-const TOTAL_PAGES = 604;
-
-export default function QuranPage() {
-  const [page, setPage] = useState<number>(1);
-  const [ayahs, setAyahs] = useState<Ayah[]>([]);
-  const [surahs, setSurahs] = useState<Surah[]>([]);
-  const [search, setSearch] = useState("");
-  const [loadingPage, setLoadingPage] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [flipDir, setFlipDir] = useState<"next" | "prev">("next");
-  const [flipKey, setFlipKey] = useState(0);
-  const [savedPage, setSavedPage] = useState<number | null>(null);
-
-  // تحميل قائمة السور مرة واحدة للبحث والانتقال السريع
-  useEffect(() => {
-    fetch("https://api.alquran.cloud/v1/surah")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.data) setSurahs(data.data);
-      })
-      .catch(() => {});
-
-    const lastPage = localStorage.getItem("last_quran_page");
-    if (lastPage) {
-      const parsed = Number(lastPage);
-      if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= TOTAL_PAGES) {
-        setPage(parsed);
-        setSavedPage(parsed);
-      }
+// مجسم الهلال / النجم الـ 3D في الخلفية
+function IslamicOrb() {
+  const meshRef = useRef<any>(null);
+  useFrame((state) => {
+    if (meshRef.current) {
+      meshRef.current.rotation.y += 0.005;
+      meshRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.5) * 0.1;
     }
-  }, []);
-
-  // جلب آيات الصفحة الحالية
-  useEffect(() => {
-    setLoadingPage(true);
-    setError(null);
-    localStorage.setItem("last_quran_page", String(page));
-    setSavedPage(page);
-
-    fetch(`https://api.alquran.cloud/v1/page/${page}/quran-uthmani`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.data?.ayahs) {
-          setAyahs(data.data.ayahs);
-        } else {
-          setError("تعذر تحميل صفحة المصحف.");
-        }
-      })
-      .catch(() => setError("حدث خطأ في الاتصال بمصدر القرآن."))
-      .finally(() => setLoadingPage(false));
-  }, [page]);
-
-  const goToPage = useCallback((target: number, dir?: "next" | "prev") => {
-    const clamped = Math.max(1, Math.min(TOTAL_PAGES, target));
-    setFlipDir(dir ?? (clamped >= page ? "next" : "prev"));
-    setFlipKey((k) => k + 1);
-    setPage(clamped);
-  }, [page]);
-
-  // دعم تقليب الصفحات بأسهم الكيبورد
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === "INPUT") return;
-      if (e.key === "ArrowLeft") goToPage(page + 1, "next");
-      if (e.key === "ArrowRight") goToPage(page - 1, "prev");
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [page, goToPage]);
-
-  const jumpToSurah = async (surahNumber: number) => {
-    setLoadingPage(true);
-    try {
-      const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}`);
-      const data = await res.json();
-      const firstAyahPage = data?.data?.ayahs?.[0]?.page;
-      if (firstAyahPage) {
-        goToPage(firstAyahPage);
-      }
-    } catch {
-      setError("تعذر الانتقال إلى السورة.");
-      setLoadingPage(false);
-    }
-  };
-
-  const filteredSurahs = surahs.filter(
-    (s) =>
-      s.name.includes(search.trim()) ||
-      s.englishName.toLowerCase().includes(search.trim().toLowerCase()) ||
-      String(s.number) === search.trim()
-  );
-
-  // تجميع الآيات حسب السورة داخل نفس الصفحة
-  const groupedBySurah = ayahs.reduce<
-    { surahNumber: number; surahName: string; ayahs: Ayah[] }[]
-  >((acc, ayah) => {
-    const num = ayah.surah?.number ?? 0;
-    const name = ayah.surah?.name ?? "";
-    const last = acc[acc.length - 1];
-    if (last && last.surahNumber === num) {
-      last.ayahs.push(ayah);
-    } else {
-      acc.push({ surahNumber: num, surahName: name, ayahs: [ayah] });
-    }
-    return acc;
-  }, []);
-
-  const currentSurahTitle = groupedBySurah[0]?.surahName || "المصحف الشريف";
-  const juzNumber = ayahs[0] ? Math.min(30, Math.ceil((ayahs[0].number / 6236) * 30) || 1) : 1;
+  });
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#07111a] text-white px-3 md:px-8 py-6">
-      <style>{`
-        .book-perspective {
-          perspective: 2200px;
-        }
-        @keyframes flipNext {
-          0% {
-            transform: rotateY(-28deg) scale(0.98);
-            opacity: 0.45;
-          }
-          100% {
-            transform: rotateY(0deg) scale(1);
-            opacity: 1;
-          }
-        }
-        @keyframes flipPrev {
-          0% {
-            transform: rotateY(28deg) scale(0.98);
-            opacity: 0.45;
-          }
-          100% {
-            transform: rotateY(0deg) scale(1);
-            opacity: 1;
-          }
-        }
-        .page-flip-next {
-          transform-origin: right center;
-          animation: flipNext 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .page-flip-prev {
-          transform-origin: left center;
-          animation: flipPrev 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-      `}</style>
+    <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
+      <mesh ref={meshRef} position={[0, 0.5, 0]}>
+        <torusKnotGeometry args={[1.2, 0.35, 128, 32]} />
+        <MeshDistortMaterial
+          color="#d4af37"
+          roughness={0.2}
+          metalness={0.85}
+          distort={0.2}
+          speed={1.5}
+        />
+      </mesh>
+    </Float>
+  );
+}
 
-      <div className="max-w-6xl mx-auto space-y-5">
+export default function Home() {
+  const [count, setCount] = useState(0);
+  const [dhikr, setDhikr] = useState("سبحان الله");
+  const [year, setYear] = useState<number>(2026);
+
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+  }, []);
+
+  const adhkarList = ["سبحان الله", "الحمد لله", "لا إله إلا الله", "الله أكبر"];
+
+  const handleTasbeeh = () => {
+    setCount((prev) => prev + 1);
+  };
+
+  return (
+    <div dir="rtl" className="relative min-h-screen bg-[#07111a] text-white overflow-hidden font-sans">
+      {/* خلفية الـ 3D التفاعلية */}
+      <div className="fixed inset-0 z-0 opacity-75">
+        <Canvas camera={{ position: [0, 0, 5], fov: 50 }}>
+          <ambientLight intensity={0.6} />
+          <directionalLight position={[5, 5, 5]} intensity={1.5} color="#fff4d2" />
+          <pointLight position={[-5, -5, -5]} intensity={0.8} color="#10b981" />
+          <Stars radius={100} depth={50} count={3000} factor={4} saturation={0} fade speed={1} />
+          <IslamicOrb />
+          <OrbitControls enableZoom={false} enablePan={false} autoRotate autoRotateSpeed={0.5} />
+        </Canvas>
+      </div>
+
+      {/* المحتوى الأمامي */}
+      <main className="relative z-10 flex flex-col items-center justify-between min-h-screen px-6 py-10 max-w-6xl mx-auto">
         {/* الهيدر */}
-        <header className="flex flex-wrap items-center justify-between gap-4 backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl px-5 py-4">
+        <header className="w-full flex justify-between items-center backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl px-6 py-4">
           <div className="flex items-center gap-3">
-            <BookOpen className="w-7 h-7 text-amber-400" />
-            <div>
-              <h1 className="text-xl md:text-2xl font-bold text-amber-400">
-                المصحف الشريف — تقليب الصفحات
-              </h1>
-              {savedPage && (
-                <p className="text-xs text-emerald-300 flex items-center gap-1 mt-0.5">
-                  <BookmarkCheck className="w-3.5 h-3.5" />
-                  آخر صفحة محفوظة: {savedPage} من {TOTAL_PAGES}
-                </p>
-              )}
-            </div>
+            <Moon className="text-amber-400 w-7 h-7" />
+            <h1 className="text-2xl font-bold tracking-wide text-amber-400">نور الهداية</h1>
           </div>
-
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm transition"
-          >
-            <ArrowRight className="w-4 h-4" /> العودة للرئيسية
-          </Link>
+          <nav className="hidden md:flex gap-6 text-sm text-gray-200">
+            <a href="#quran" className="hover:text-amber-400 transition">القرآن الكريم</a>
+            <a href="#adhkar" className="hover:text-amber-400 transition">الأذكار</a>
+            <a href="#prayer" className="hover:text-amber-400 transition">مواقيت الصلاة</a>
+          </nav>
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* فهرس سريع للانتقال لأي سورة */}
-          <aside className="lg:col-span-4 backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3 max-h-[76vh] flex flex-col">
-            <div className="relative">
-              <Search className="w-4 h-4 text-gray-400 absolute right-3 top-3" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="انتقل إلى سورة بالاسم أو الرقم..."
-                className="w-full pr-9 pl-3 py-2 rounded-xl bg-black/30 border border-white/10 text-sm focus:outline-none focus:border-amber-400"
-              />
-            </div>
+        {/* الجزء الرئيسي والسبحة التفاعلية */}
+        <section className="flex flex-col items-center text-center my-12">
+          <span className="px-4 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs mb-4">
+            منصة إسلامية ثلاثية الأبعاد
+          </span>
+          <h2 className="text-4xl md:text-6xl font-extrabold mb-4 leading-tight">
+            أَلَا بِذِكْرِ اللَّهِ <span className="text-amber-400">تَطْمَئِنُّ الْقُلُوبُ</span>
+          </h2>
+          <p className="text-gray-300 max-w-xl mb-8 text-base md:text-lg">
+            تصفح القرآن الكريم، حافظ على أذكارك اليومية، وتابع مواقيت الصلاة في تجربة روحانية هادئة وحديثة.
+          </p>
 
-            <div className="overflow-y-auto space-y-1.5 pr-1">
-              {filteredSurahs.map((surah) => (
+          {/* السبحة التفاعلية */}
+          <div className="backdrop-blur-xl bg-white/10 border border-white/20 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
+            <div className="flex justify-center gap-2 mb-4 flex-wrap">
+              {adhkarList.map((item) => (
                 <button
-                  key={surah.number}
-                  onClick={() => jumpToSurah(surah.number)}
-                  className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm bg-white/5 hover:bg-amber-400/20 hover:border-amber-400/40 border border-transparent text-gray-200 transition text-right"
+                  key={item}
+                  onClick={() => {
+                    setDhikr(item);
+                    setCount(0);
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs transition ${
+                    dhikr === item
+                      ? "bg-amber-400 text-black font-bold"
+                      : "bg-white/10 text-gray-200 hover:bg-white/20"
+                  }`}
                 >
-                  <span>
-                    {surah.number}. {surah.name}
-                  </span>
-                  <span className="text-xs text-amber-300/80">{surah.numberOfAyahs} آية</span>
+                  {item}
                 </button>
               ))}
             </div>
-          </aside>
 
-          {/* صفحة المصحف القابلة للتقليب */}
-          <section className="lg:col-span-8 space-y-4">
-            <div className="book-perspective">
-              <div
-                key={flipKey}
-                className={`${
-                  flipDir === "next" ? "page-flip-next" : "page-flip-prev"
-                } relative rounded-3xl bg-[#fbf6e9] text-[#1c1917] border-2 border-amber-500/50 shadow-[0_20px_60px_rgba(0,0,0,0.55)] p-6 md:p-10 min-h-[66vh] flex flex-col justify-between`}
-              >
-                {/* شريط معلومات الصفحة العلوي */}
-                <div className="flex items-center justify-between text-xs md:text-sm text-amber-900/80 border-b border-amber-900/20 pb-3 mb-6 font-semibold">
-                  <span>{currentSurahTitle}</span>
-                  <span>الجزء {juzNumber}</span>
-                  <span>صفحة {page}</span>
-                </div>
+            <button
+              onClick={handleTasbeeh}
+              className="w-36 h-36 mx-auto rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 border-4 border-amber-400/70 shadow-lg hover:scale-105 active:scale-95 transition flex flex-col items-center justify-center cursor-pointer"
+            >
+              <span className="text-4xl font-bold text-white">{count}</span>
+              <span className="text-xs text-emerald-100 mt-1">{dhikr}</span>
+            </button>
 
-                {error && (
-                  <div className="p-4 rounded-xl bg-red-100 border border-red-300 text-red-800 text-sm my-auto text-center">
-                    {error}
-                  </div>
-                )}
+            <button
+              onClick={() => setCount(0)}
+              className="mt-4 inline-flex items-center gap-1.5 text-xs text-gray-300 hover:text-amber-400 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> تصفير العداد
+            </button>
+          </div>
+        </section>
 
-                {loadingPage ? (
-                  <div className="my-auto text-center text-amber-900/70 text-lg py-16">
-                    جاري تقليب الصفحة...
-                  </div>
-                ) : (
-                  <div className="space-y-6 my-auto">
-                    {groupedBySurah.map((group) => (
-                      <div key={`${page}-${group.surahNumber}`} className="space-y-4">
-                        {group.ayahs[0]?.numberInSurah === 1 && (
-                          <div className="text-center py-2.5 px-4 rounded-xl bg-amber-900/10 border border-amber-900/20 font-bold text-amber-950 text-xl">
-                            {group.surahName}
-                          </div>
-                        )}
-                        <p className="leading-[2.65] text-2xl md:text-[30px] text-justify font-serif text-[#1c1917]">
-                          {group.ayahs.map((ayah) => (
-                            <span key={ayah.number} className="ml-1.5">
-                              {ayah.text}{" "}
-                              <span className="inline-flex items-center justify-center min-w-7 h-7 px-1.5 rounded-full border border-amber-700/60 text-amber-900 text-xs font-sans align-middle mx-0.5">
-                                {ayah.numberInSurah}
-                              </span>
-                            </span>
-                          ))}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
+        {/* الأقسام الرئيسية (قابلة للتوسع مستقبلاً) */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+          <div
+            id="quran"
+            className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
+          >
+            <BookOpen className="w-8 h-8 text-amber-400 mb-3" />
+            <h3 className="text-xl font-bold mb-2">القرآن الكريم</h3>
+            <p className="text-sm text-gray-300">
+              قراءة مريحة، بحث فوري في الآيات، وتفسير ميسر بدون إعلانات.
+            </p>
+          </div>
 
-                {/* رقم الصفحة السفلي */}
-                <div className="mt-8 pt-3 border-t border-amber-900/20 flex items-center justify-between text-xs text-amber-900/70">
-                  <span>استخدم الأسهم أو الأزرار للتقليب</span>
-                  <span className="font-bold text-sm">{page} / {TOTAL_PAGES}</span>
-                </div>
-              </div>
-            </div>
+          <div
+            id="adhkar"
+            className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
+          >
+            <Sparkles className="w-8 h-8 text-emerald-400 mb-3" />
+            <h3 className="text-xl font-bold mb-2">حصن المسلم</h3>
+            <p className="text-sm text-gray-300">
+              أذكار الصباح والمساء، النوم، وبعد الصلاة بعداد تلقائي ذكي.
+            </p>
+          </div>
 
-            {/* أزرار التحكم في التقليب والانتقال المباشر */}
-            <div className="flex flex-wrap items-center justify-between gap-3 backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl px-4 py-3">
-              <button
-                onClick={() => goToPage(page - 1, "prev")}
-                disabled={page <= 1 || loadingPage}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-amber-400 hover:text-black disabled:opacity-40 transition text-sm font-semibold cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" /> الصفحة السابقة
-              </button>
+          <div
+            id="prayer"
+            className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
+          >
+            <Clock className="w-8 h-8 text-sky-400 mb-3" />
+            <h3 className="text-xl font-bold mb-2">مواقيت الصلاة</h3>
+            <p className="text-sm text-gray-300">
+              مواقيت دقيقة حسب موقعك الجغرافي مع اتجاه القبلة والتنبيهات.
+            </p>
+          </div>
+        </section>
 
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-gray-300">رقم الصفحة:</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={TOTAL_PAGES}
-                  value={page}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    if (!Number.isNaN(val)) goToPage(val);
-                  }}
-                  className="w-20 px-2.5 py-1.5 rounded-xl bg-black/40 border border-white/15 text-center text-amber-300 font-bold focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <button
-                onClick={() => goToPage(page + 1, "next")}
-                disabled={page >= TOTAL_PAGES || loadingPage}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-black hover:bg-amber-300 disabled:opacity-40 transition text-sm font-bold cursor-pointer"
-              >
-                الصفحة التالية <ChevronLeft className="w-4 h-4" />
-              </button>
-            </div>
-          </section>
-        </div>
-      </div>
+        <footer className="mt-12 text-xs text-gray-400">
+          © {year} نور الهداية - جميع الحقوق محفوظة
+        </footer>
+      </main>
     </div>
   );
 }
