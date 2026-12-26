@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Stars, Float, MeshDistortMaterial } from "@react-three/drei";
 import { BookOpen, Clock, Moon, Sparkles, RotateCcw } from "lucide-react";
@@ -69,9 +70,15 @@ export default function Home() {
             <h1 className="text-2xl font-bold tracking-wide text-amber-400">نور الهداية</h1>
           </div>
           <nav className="hidden md:flex gap-6 text-sm text-gray-200">
-            <a href="#quran" className="hover:text-amber-400 transition">القرآن الكريم</a>
-            <a href="#adhkar" className="hover:text-amber-400 transition">الأذكار</a>
-            <a href="#prayer" className="hover:text-amber-400 transition">مواقيت الصلاة</a>
+            <Link href="/quran" className="hover:text-amber-400 transition">
+              القرآن الكريم
+            </Link>
+            <a href="#adhkar" className="hover:text-amber-400 transition">
+              الأذكار
+            </a>
+            <a href="#prayer" className="hover:text-amber-400 transition">
+              مواقيت الصلاة
+            </a>
           </nav>
         </header>
 
@@ -127,16 +134,17 @@ export default function Home() {
 
         {/* الأقسام الرئيسية (قابلة للتوسع مستقبلاً) */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
-          <div
+          <Link
+            href="/quran"
             id="quran"
-            className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
+            className="block backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
           >
             <BookOpen className="w-8 h-8 text-amber-400 mb-3" />
             <h3 className="text-xl font-bold mb-2">القرآن الكريم</h3>
             <p className="text-sm text-gray-300">
-              قراءة مريحة، بحث فوري في الآيات، وتفسير ميسر بدون إعلانات.
+              قراءة مريحة، بحث فوري في الآيات، وحفظ آخر موضع قراءة.
             </p>
-          </div>
+          </Link>
 
           <div
             id="adhkar"
