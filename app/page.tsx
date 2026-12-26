@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Stars, Float, MeshDistortMaterial } from "@react-three/drei";
 import { BookOpen, Clock, Moon, Sparkles, RotateCcw } from "lucide-react";
@@ -34,6 +34,11 @@ function IslamicOrb() {
 export default function Home() {
   const [count, setCount] = useState(0);
   const [dhikr, setDhikr] = useState("سبحان الله");
+  const [year, setYear] = useState<number>(2026);
+
+  useEffect(() => {
+    setYear(new Date().getFullYear());
+  }, []);
 
   const adhkarList = ["سبحان الله", "الحمد لله", "لا إله إلا الله", "الله أكبر"];
 
@@ -88,7 +93,10 @@ export default function Home() {
               {adhkarList.map((item) => (
                 <button
                   key={item}
-                  onClick={() => { setDhikr(item); setCount(0); }}
+                  onClick={() => {
+                    setDhikr(item);
+                    setCount(0);
+                  }}
                   className={`px-3 py-1 rounded-full text-xs transition ${
                     dhikr === item
                       ? "bg-amber-400 text-black font-bold"
@@ -119,27 +127,42 @@ export default function Home() {
 
         {/* الأقسام الرئيسية (قابلة للتوسع مستقبلاً) */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
-          <div id="quran" className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition">
+          <div
+            id="quran"
+            className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
+          >
             <BookOpen className="w-8 h-8 text-amber-400 mb-3" />
             <h3 className="text-xl font-bold mb-2">القرآن الكريم</h3>
-            <p className="text-sm text-gray-300">قراءة مريحة، بحث فوري في الآيات، وتفسير ميسر بدون إعلانات.</p>
+            <p className="text-sm text-gray-300">
+              قراءة مريحة، بحث فوري في الآيات، وتفسير ميسر بدون إعلانات.
+            </p>
           </div>
 
-          <div id="adhkar" className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition">
+          <div
+            id="adhkar"
+            className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
+          >
             <Sparkles className="w-8 h-8 text-emerald-400 mb-3" />
             <h3 className="text-xl font-bold mb-2">حصن المسلم</h3>
-            <p className="text-sm text-gray-300">أذكار الصباح والمساء، النوم، وبعد الصلاة بعداد تلقائي ذكي.</p>
+            <p className="text-sm text-gray-300">
+              أذكار الصباح والمساء، النوم، وبعد الصلاة بعداد تلقائي ذكي.
+            </p>
           </div>
 
-          <div id="prayer" className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition">
+          <div
+            id="prayer"
+            className="backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-6 hover:border-amber-400/50 transition"
+          >
             <Clock className="w-8 h-8 text-sky-400 mb-3" />
             <h3 className="text-xl font-bold mb-2">مواقيت الصلاة</h3>
-            <p className="text-sm text-gray-300">مواقيت دقيقة حسب موقعك الجغرافي مع اتجاه القبلة والتنبيهات.</p>
+            <p className="text-sm text-gray-300">
+              مواقيت دقيقة حسب موقعك الجغرافي مع اتجاه القبلة والتنبيهات.
+            </p>
           </div>
         </section>
 
         <footer className="mt-12 text-xs text-gray-400">
-          © {new Date().getFullYear()} نور الهداية - جميع الحقوق محفوظة
+          © {year} نور الهداية - جميع الحقوق محفوظة
         </footer>
       </main>
     </div>
